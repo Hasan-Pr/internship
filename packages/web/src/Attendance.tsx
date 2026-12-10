@@ -15,6 +15,75 @@ function formatDateTime(timestamp: number) {
   });
 }
 
+function pad2(num: number) {
+  return String(num).padStart(2, "0");
+}
+
+const ATTENDANCE_RULES = {
+  masuk: { scheduleMin: 8 * 60, limitMin: 8 * 60 + 30 },
+  keluar: { scheduleMin: 17 * 60, limitMin: 17 * 60 + 30 },
+};
+
+type AttendanceConfirmation = {
+  tipe: AttendanceType;
+  title: string;
+  confirmText: string;
+  scheduleDisplay: string;
+  actualTimeStr: string;
+  tone: "warn" | "ok";
+  message: string;
+};
+
+function formatDuration(mins: number) {
+  if (mins < 60) return `${mins} menit`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m > 0 ? `${h} jam ${m} menit` : `${h} jam`;
+}
+
+function buildConfirmation(tipe: AttendanceType, now: Date): AttendanceConfirmation {
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const actualTimeStr = `${pad2(now.getHours())}.${pad2(now.getMinutes())} WIB`;
+  const rules = ATTENDANCE_RULES[tipe];
+
+  if (tipe === "masuk") {
+    const isPastLimit = nowMin > rules.limitMin;
+    const wasted = isPastLimit ? nowMin - rules.limitMin : 0;
+    return {
+      tipe,
+      title: "Apakah Anda ingin masuk?",
+      confirmText: "Ya, Lanjut Masuk",
+      scheduleDisplay: "08.00 (s/d 08.30)",
+      actualTimeStr,
+      tone: isPastLimit ? "warn" : "ok",
+      message: isPastLimit
+        ? `Melewati batas toleransi 30 menit (08.30 WIB). Waktu terbuang ${formatDuration(wasted)} tidak dihitung bonus, namun jam masuk tetap tercatat 08.00 WIB.`
+        : "Masih dalam batas toleransi 30 menit (08.00 - 08.30 WIB). Presensi masuk dihitung normal sesuai jadwal admin.",
+    };
+  }
+
+  const isBeforeSchedule = nowMin < rules.scheduleMin;
+  const isPastLimit = nowMin > rules.limitMin;
+  const excess = isPastLimit ? nowMin - rules.limitMin : 0;
+
+  let message = "Masih dalam batas toleransi 30 menit setelah jam pulang (17.00 - 17.30 WIB). Presensi keluar dihitung normal sesuai jadwal admin.";
+  if (isPastLimit) {
+    message = `Melewati batas toleransi 30 menit (17.30 WIB). Kelebihan waktu ${formatDuration(excess)} tidak dihitung bonus, dan jam pulang tetap tercatat 17.00 WIB.`;
+  } else if (isBeforeSchedule) {
+    message = `Saat ini masih ${formatDuration(rules.scheduleMin - nowMin)} sebelum jadwal keluar (17.00 WIB). Apakah Anda ingin tetap keluar?`;
+  }
+
+  return {
+    tipe: "keluar",
+    title: "Apakah Anda ingin keluar?",
+    confirmText: "Ya, Lanjut Keluar",
+    scheduleDisplay: "17.00 (s/d 17.30)",
+    actualTimeStr,
+    tone: isPastLimit || isBeforeSchedule ? "warn" : "ok",
+    message,
+  };
+}
+
 export function Attendance() {
   const { pushToast } = useToast();
   const [time, setTime] = useState(new Date());
@@ -26,6 +95,7 @@ export function Attendance() {
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
   const [selectedAttendance, setSelectedAttendance] = useState<StudentAttendanceRecord | null>(null);
+  const [confirmation, setConfirmation] = useState<AttendanceConfirmation | null>(null);
 
   useEffect(() => {
     const t = setInterval(() => setTime(new Date()), 1000);
@@ -65,6 +135,11 @@ export function Attendance() {
     setStatusTone("success");
     setStatusText(validity);
     pushToast("success", `Presensi ${tipe} berhasil dicatat.`);
+  }
+
+  function askConfirmation(tipe: AttendanceType) {
+    if (submitting !== null) return;
+    setConfirmation(buildConfirmation(tipe, new Date()));
   }
 
   async function handleAttendance(tipe: AttendanceType) {
@@ -143,10 +218,10 @@ export function Attendance() {
       )}
 
       <div className="presensi-actions">
-        <button className="btn btn-accent" onClick={() => void handleAttendance("masuk")} disabled={loading || submitting !== null || hasMasuk}>
+        <button className="btn btn-accent" onClick={() => askConfirmation("masuk")} disabled={loading || submitting !== null || hasMasuk}>
           {submitting === "masuk" ? "Memproses..." : hasMasuk ? "Masuk Tercatat" : "Absen Masuk"}
         </button>
-        <button className="btn btn-outline" onClick={() => void handleAttendance("keluar")} disabled={loading || submitting !== null || hasKeluar}>
+        <button className="btn btn-outline" onClick={() => askConfirmation("keluar")} disabled={loading || submitting !== null || hasKeluar}>
           {submitting === "keluar" ? "Memproses..." : hasKeluar ? "Keluar Tercatat" : "Absen Keluar"}
         </button>
       </div>
@@ -190,6 +265,62 @@ export function Attendance() {
         ))}
       </div>
       {data && <Pagination page={data.page} total={data.total} totalPages={data.totalPages} disabled={loading} onPageChange={setPage} />}
+
+      {confirmation && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmAttendanceTitle">
+          <div className={`confirm-card ${confirmation.tone}`}>
+            <div className="confirm-head">
+              <div className="confirm-icon" aria-hidden="true">
+                {confirmation.tone === "warn" ? "!" : "✓"}
+              </div>
+              <div className="confirm-head-text">
+                <span className="confirm-eyebrow">
+                  {confirmation.tipe === "masuk" ? "Konfirmasi Presensi Masuk" : "Konfirmasi Presensi Keluar"}
+                </span>
+                <h3 id="confirmAttendanceTitle" className="confirm-title">{confirmation.title}</h3>
+              </div>
+              <button
+                type="button"
+                className="confirm-close"
+                aria-label="Tutup konfirmasi"
+                onClick={() => setConfirmation(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="confirm-meta">
+              <div>
+                <span>{confirmation.tipe === "masuk" ? "Jadwal Admin (+30m)" : "Jadwal Admin (+30m)"}</span>
+                <strong>{confirmation.scheduleDisplay}</strong>
+              </div>
+              <div>
+                <span>Waktu Saat Ini</span>
+                <strong className="actual">{confirmation.actualTimeStr}</strong>
+              </div>
+            </div>
+
+            <p className="confirm-rule">{confirmation.message}</p>
+
+            <div className="confirm-actions">
+              <button type="button" className="btn btn-outline" onClick={() => setConfirmation(null)}>
+                Batal / Tunda
+              </button>
+              <button
+                type="button"
+                className="btn btn-accent"
+                onClick={() => {
+                  const tipe = confirmation.tipe;
+                  setConfirmation(null);
+                  void handleAttendance(tipe);
+                }}
+              >
+                {confirmation.confirmText}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {selectedAttendance && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
