@@ -421,6 +421,42 @@ footer.note{padding:14px 24px 22px;font-size:11px;color:var(--ink-faint);border-
 .modal-title{margin:0 0 10px;font-size:18px;}
 .modal-copy{margin:0;color:var(--ink-soft);font-size:13px;line-height:1.6;}
 .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
+/* KONFIRMASI PRESENSI */
+.confirm-card{
+  width:min(100%,380px);background:#fff;border-radius:18px;border:2px solid var(--accent);
+  box-shadow:var(--shadow);padding:18px;
+}
+.confirm-card.warn{border-color:var(--warn);}
+.confirm-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;}
+.confirm-icon{
+  flex:0 0 36px;width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+  font-size:16px;font-weight:700;background:var(--accent-soft);color:var(--accent-deep);
+}
+.confirm-card.warn .confirm-icon{background:var(--warn-soft);color:var(--warn);}
+.confirm-head-text{flex:1;min-width:0;}
+.confirm-eyebrow{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-faint);margin-bottom:3px;}
+.confirm-card.warn .confirm-eyebrow{color:var(--warn);}
+.confirm-title{margin:0;font-size:15px;line-height:1.3;}
+.confirm-close{
+  flex:0 0 auto;background:none;border:0;color:var(--ink-faint);font-size:20px;line-height:1;
+  padding:2px 4px;cursor:pointer;
+}
+.confirm-close:hover{color:var(--ink);}
+.confirm-meta{
+  display:grid;grid-template-columns:1fr 1fr;gap:10px;background:var(--bg);
+  border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;
+}
+.confirm-meta span{display:block;font-size:10px;color:var(--ink-faint);margin-bottom:3px;}
+.confirm-meta strong{display:block;font-size:13px;font-family:'IBM Plex Mono',monospace;}
+.confirm-meta strong.actual{color:var(--accent-deep);}
+.confirm-rule{
+  margin:0 0 14px;border-radius:12px;padding:11px 12px;font-size:12px;line-height:1.55;
+  background:var(--accent-soft);border:1px solid #c9ddd0;color:#1f5731;
+}
+.confirm-card.warn .confirm-rule{background:var(--warn-soft);border-color:#e8d3ab;color:#7a5415;}
+.confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.confirm-actions .btn{width:100%;}
+
 .detail-list{display:flex;flex-direction:column;gap:10px;margin-top:12px;}
 .detail-list div{border-top:1px solid var(--line);padding-top:10px;}
 .detail-list div:first-child{border-top:none;padding-top:0;}
